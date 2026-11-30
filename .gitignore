@@ -4,5 +4,7 @@
 ./dist/*
 ./build/*
 /resources/music/*
+/old_versions/*
 !/resources/music/hero-pump-it-hardtekk.ogg
 !/resources/music/wallahi.ogg
+!/resources/music/none.ogg
