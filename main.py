@@ -1,5 +1,9 @@
-import pygame, math, pathlib, os, datetime
+import pygame, math, pathlib, os, datetime, json
 import pygame._sdl2 as sdl2
+# math for trigonometry and flooring
+# pathlib and os for moving working directory
+# datetime for file saving
+# json for file saving as well!!!
 
 os.chdir(pathlib.Path(__file__).parent) # run in main.py
 
@@ -300,6 +304,8 @@ class Player(): # Most likely will be a shell, with a function called "tickPlaye
         currentGamemode = self.gamemode
         self.updateGamemodeDependentVariables(currentGamemode)
 
+        cockBlocked_DBLOCK = False
+
         # self.physicsTickInput(currentGamemode)
         
         if Game.velocityUpdate == "pre":
@@ -337,7 +343,7 @@ class Player(): # Most likely will be a shell, with a function called "tickPlaye
         else:
             self.grounded = False
 
-        if currentGamemode == "ball" or currentGamemode == "ufo" or currentGamemode == "wave" or currentGamemode == "ship":
+        if currentGamemode == "ball" or currentGamemode == "ufo" or currentGamemode == "wave"or currentGamemode == "ship":
             if ceilingHitbox.centery*(self.gravity/abs(self.gravity))<= -theCeilingSon*(self.gravity/abs(self.gravity)):
                 self.y += ceilingHitbox.centery+theCeilingSon-self.gravity/abs(self.gravity)
                 self.yVelocity = 0
@@ -356,10 +362,16 @@ class Player(): # Most likely will be a shell, with a function called "tickPlaye
                 return
 
         # TODO: make this the sort goodness
+        """
         collidableBlocks = []
         for block in currentGame.blocksInLevel:
             if abs(block.x-self.x) < 80*3 and abs(block.y-self.y) < 80*3:
                 collidableBlocks.append(block)
+        """
+
+        # FPS GO BRRRR
+        # It really did. Hypersonic goes at 200/240 fps now!!!
+        collidableBlocks = [block for block in currentGame.blocksInLevel if abs(block.x-self.x) < 80*3 and abs(block.y-self.y) < 80*3]
         
         for block in collidableBlocks:
             if block.blockHitboxRect != False:
@@ -372,7 +384,7 @@ class Player(): # Most likely will be a shell, with a function called "tickPlaye
                 isInHitrangeCeiling = c < 20+abs(self.yVelocity)
                 #if not pygame.Rect(floorHitbox.x,floorHitbox.y,floorHitbox.width,floorHitbox.height).colliderect(block.blockHitboxRect) and abs(self.yVelocity) > 10:
                     #isInHitrange = True
-                if floorHitbox.colliderect(block.blockHitboxRect) and isInHitrangeFloor and self.yVelocity*(self.gravity/abs(self.gravity)) <= 0:
+                if (currentGamemode != "wave" or cockBlocked_DBLOCK) and floorHitbox.colliderect(block.blockHitboxRect) and isInHitrangeFloor and self.yVelocity*(self.gravity/abs(self.gravity)) <= 0:
                     self.grounded = True
                     exit = False
                     #originalY = self.y
@@ -385,7 +397,7 @@ class Player(): # Most likely will be a shell, with a function called "tickPlaye
                             self.updateHitbox() # hopefully will counteract the jittering in wave gamemode
                             #if abs(originalY-self.y) > 20:
                                 #self.y = originalY
-                if currentGamemode == "ball" or currentGamemode == "ufo" or currentGamemode == "wave" or currentGamemode == "ship": # ceiling only hits with ball LIAR
+                if currentGamemode == "ball" or currentGamemode == "ufo" or (currentGamemode == "wave" and cockBlocked_DBLOCK) or currentGamemode == "ship": # ceiling only hits with ball LIAR
                     if ceilingHitbox.colliderect(block.blockHitboxRect) and isInHitrangeCeiling and self.yVelocity*(self.gravity/abs(self.gravity)) >= 0: # more than zero this time
                         self.yVelocity = 0
                         exit = False
@@ -784,6 +796,30 @@ class Block():
     def __init__(self,x,y,blocktype,texture,rotation,scale):
         self.x = x
         self.y = y
+
+        # these will work with move triggers
+        #self.offsetAffectors = [
+        #    (0,0) # it's like this, see?
+        #]
+
+        # will we would she
+        # probably not
+        # but I
+        # i dont care
+        # cus I know
+        # move triggers are so rare
+        # for a gd recreation
+        # to have a chance
+        # with non-tile positioning
+        # i wont waste that chance
+
+        # holy shit wooh!
+        # here is how it will work
+        # the index of the move trigger will be the key inside of this big ass dictionary
+        self.offsetAffectors = {
+            # "999": (0,0)
+        }
+
         ## self.texture = "./blocks/square_01_001.png"
         self.blockType = blocktype
         self.textureStr = texture
@@ -796,6 +832,12 @@ class Block():
         self.specialTextureImageSDL = False
         if self.getSpecialTextureImage(): # sorry
             self.specialTextureImageSDL = sdl2.Texture.from_surface(render,self.specialTextureImage)
+
+        # this is for triggers
+        # kinda inspired from webdashers
+        self.triggerProgress = 0 # this is separate from the data
+        self.data = []
+        self.ids = [] # block ids blud
 
         self.scale = scale # multiplier
         self.rotation = rotation
@@ -815,13 +857,50 @@ class Block():
         self.imageCache = {}
 
         self.resetHitbox()
+        # reset trigger values so that nobody cries
+        if self.blockType.__contains__("trigger"):
+            self.setDefaultTriggerValues()
         return
+    def getNetAffectors(self):
+        totalX = 0
+        totalY = 0
+        for key in self.offsetAffectors:
+            affector = self.offsetAffectors[key]
+            totalX += affector[0]
+            totalY += affector[1]
+        return (totalX,totalY)
+    def setDefaultTriggerValues(self):
+        triggerType = self.blockType.lower().removeprefix("trigger")
+        # if statements, more nuanced
+        # i don't wanna copy code
+        # data[0] is the duration
+        # data[1] is the color, of any color
+        # data[2] should be the alpha for the alpha trigger
+        for i in range(10):
+            self.data.append(None) # fill in blank values
+        if True:
+            self.data[0] = 0.5 # 0.5 seconds
+        if triggerType == "move":
+            self.data[2] = (0,0) # move offsets
+        if triggerType == "alpha":
+            self.data[3] = 1 # alpha
+        if triggerType == "move" or triggerType == "alpha": # alpha isn't added yet, just trying to prepare
+            self.data[9] = [] # affect these group id list
+            # not the group id themselves
+        if triggerType.__contains__("color"):
+            match triggerType:
+                case "bgcolor":
+                    self.data[1] = (0,0,255,255)
+                case "groundcolor":
+                    self.data[1] = (255,0,0,255)
+                
     def getTextureOffsets(self,textureString=False):
         # scales should be based on if the block is one grid size long, and multiply for scale and rotation and whatnot
         if not textureString:
             textureString = self.textureStr
         return {
             "spike_02_001.png": [0,22],
+            "plank_01_001.png": [0,-((120-54)/2)*(80/120)], # 54 pixels tall, cus it looked weird
             "bump_01_001.png": [0,36],
             "bump_03_001.png": [0,35],
             "gravbump_01_001.png": [0,32]
@@ -847,10 +926,17 @@ class Block():
         self.bhOffsets = [0,0]
         self.dhOffsets = [0,0]
         self.shOffsets = [0,0]
+        # triggers do not have hitboxes!!!
+        self.triggerProgress = 0 # reset trigger progress
+        # TODO: Maybe filter this, like for the deco blocks n shites
         match self.blockType:
             case "fullBlock":
                 self.blockHitboxRect = pygame.Rect(0,0,self.blockSize,self.blockSize)
                 #self.bhOffsets = [0,0]
+            case "slabBlock":
+                thisSoGoodYouAintHeardRite = self.blockSize*0.45
+                self.blockHitboxRect = pygame.Rect(0,0,self.blockSize,thisSoGoodYouAintHeardRite)
+                self.bhOffsets = [0,-self.blockSize/2+thisSoGoodYouAintHeardRite/2]
             case "fullSpike":
                 self.damageHitboxRect = pygame.Rect(0,0,self.blockSize*0.2,self.blockSize*0.4)
                 #self.dhOffsets = [0,0]
@@ -894,15 +980,21 @@ class Block():
         if self.specialHitboxRect:
             rotX,rotY = self.rotateSize(self.specialHitboxRect.width,self.specialHitboxRect.height)
             self.specialHitboxRect.update((0,0,rotX,rotY))
+
+        self.offsetAffectors = {}
+        
         self.updateHitbox()
     def updateHitbox(self):
         rotBHOffsets,rotDHOffsets,rotSHOffsets = self.rotateOffsets(self.bhOffsets),self.rotateOffsets(self.dhOffsets),self.rotateOffsets(self.shOffsets)
+        netAffector = self.getNetAffectors()
+        #print(netAffector)
+        #print(self.offsetAffectors)
         if self.blockHitboxRect:
-            self.blockHitboxRect.center = (self.x+rotBHOffsets[0],-self.y+rotBHOffsets[1])
+            self.blockHitboxRect.center = (self.x+netAffector[0]+rotBHOffsets[0],-self.y-netAffector[1]+rotBHOffsets[1])
         if self.damageHitboxRect:
-            self.damageHitboxRect.center = (self.x+rotDHOffsets[0],-self.y+rotDHOffsets[1])
+            self.damageHitboxRect.center = (self.x+netAffector[0]+rotDHOffsets[0],-self.y-netAffector[1]+rotDHOffsets[1])
         if self.specialHitboxRect:
-            self.specialHitboxRect.center = (self.x+rotSHOffsets[0],-self.y+rotSHOffsets[1])
+            self.specialHitboxRect.center = (self.x+netAffector[0]+rotSHOffsets[0],-self.y-netAffector[1]+rotSHOffsets[1])
     def getSpecialTextureImage(self):
         if self.textureStr.count("portals") < 1 or self.textureStr.count("speed") > 0:
             return False
@@ -966,7 +1058,12 @@ class Block():
 
         rotTexOffsets = self.rotateOffsets(self.textureOffsets)
 
-        coolRect.center = (self.x-currentGame.cameraX + rotTexOffsets[0],-self.y+currentGame.cameraY + rotTexOffsets[1])
+        netAffectors = self.getNetAffectors()
+
+        filteredX = self.x + netAffectors[0]
+        filteredY = self.y + netAffectors[1]
+
+        coolRect.center = (filteredX-currentGame.cameraX + rotTexOffsets[0],-filteredY+currentGame.cameraY + rotTexOffsets[1])
         coolRect.center = ((coolRect.centerx-640)*currentGame.cameraZoom+640,(coolRect.centery-360)*currentGame.cameraZoom+360)
         
         tempImage.angle = (self.rotation-90)%360
@@ -1002,13 +1099,14 @@ dMult = 1/fps
 
 blockTypeTexture = {
     "fullBlock": "./resources/blocks/square_01_001.png",
+    "slabBlock": "./resources/blocks/plank_01_001.png", # it's lit not a full slob
     "fullSpike": "./resources/blocks/spike_01_001.png",
     "smallSpike": "./resources/blocks/spike_02_001.png",
     "blueRing": "./resources/blocks/gravring_01_001.png",
     "yellowRing": "./resources/blocks/ring_01_001.png",
     "pinkRing": "./resources/blocks/ring_03_001.png",
     "greenRing": "./resources/blocks/gravJumpRing_01_001.png",
-    "blackRing": "./resources/blocks/sus_black.png", # TEMPORARY TEXTURE
+    "blackRing": "./resources/blocks/dropRing_01_001.png", # "./resources/blocks/sus_black.png", # TEMPORARY TEXTURE
     "portalFlippedGrav": "./resources/blocks/portals/portal_02_front_001.png",
     "portalNormalGrav": "./resources/blocks/portals/portal_01_front_001.png",
     "portalBall": "./resources/blocks/portals/portal_07_front_001.png",  #"./resources/blocks/spike_02_001.png", #placeholder
@@ -1016,7 +1114,7 @@ blockTypeTexture = {
     "portalWave": "./resources/blocks/portals/portal_13_front_001.png", # automatically, in the blitting, should be a special process to auto-blit the under texture
     "portalUfo": "./resources/blocks/portals/portal_10_front_001.png",  # portalUFO ????
     "portalShip": "./resources/blocks/portals/portal_04_front_001.png",
-    "portalSpider": "./resources/blocks/portals/portal_11_front_001.png", # TEMP TEMP TEMP
+    "portalSpider": "./resources/blocks/portals/portal_17_front_001.png",#"./resources/blocks/portals/portal_11_front_001.png", # TEMP TEMP TEMP
     "portalMini": "./resources/blocks/portals/portal_09_front_001.png",
     "portalBig": "./resources/blocks/portals/portal_08_front_001.png",
     "speed0": "./resources/blocks/portals/boost_01_001.png",
@@ -1025,7 +1123,11 @@ blockTypeTexture = {
     "speed3": "./resources/blocks/portals/boost_04_001.png",
     "bluePad": "./resources/blocks/gravbump_01_001.png",
     "yellowPad": "./resources/blocks/bump_01_001.png",
-    "pinkPad": "./resources/blocks/bump_03_001.png"
+    "pinkPad": "./resources/blocks/bump_03_001.png",
+    # triggers
+    "triggerBGColor": "./resources/blocks/triggers/edit_eTintBGBtn_001.png", # comes from 2.0
+    "triggerGroundColor": "./resources/blocks/triggers/edit_eTintGBtn_001.png", # also comes from 2.0
+    "triggerMove": "./resources/blocks/triggers/edit_eMoveComBtn_001.png" # does NOT come from 2.0!!!!(form 2.2)
 }
 
 class EditorBrush(): #for editor
@@ -1120,6 +1222,88 @@ class EditorBrush(): #for editor
                 return
         normalCase()
         return
+    def handleDialogTextTyping(self,dialogTextBox):
+        keysToCheckFor = [
+            pygame.K_0,pygame.K_1,pygame.K_2,pygame.K_3,pygame.K_4,pygame.K_5,pygame.K_6,pygame.K_7,pygame.K_8,pygame.K_9,
+
+            pygame.K_a,pygame.K_b,pygame.K_c,pygame.K_d,pygame.K_e,pygame.K_f,pygame.K_g,pygame.K_h,pygame.K_i,pygame.K_j,
+            pygame.K_k,pygame.K_l,pygame.K_m,pygame.K_n,pygame.K_o,pygame.K_p,pygame.K_q,pygame.K_r,pygame.K_s,pygame.K_t,
+            pygame.K_u,pygame.K_v,pygame.K_w,pygame.K_x,pygame.K_y,pygame.K_z,pygame.K_SPACE,pygame.K_PERIOD,pygame.K_COMMA
+        ]
+
+        boxes = dialogTextBox["boxes"]
+        typedex = dialogTextBox["currentTypingBox"]
+
+        if keys[pygame.K_BACKSPACE] and not prevKeys[pygame.K_BACKSPACE]:
+            if boxes[typedex] == "":
+                return # no buddy
+            string = boxes[typedex][:-1] # thanks
+            boxes[typedex] = string
+            return
+
+        keyImDoing = ""
+        for key in keysToCheckFor:
+            if keys[key] and not prevKeys[key]:
+                keyImDoing = pygame.key.name(key)
+
+        if keyImDoing == "space":
+            keyImDoing = " "
+        if keys[pygame.K_LSHIFT]:
+            keyImDoing = keyImDoing.upper()
+        else:
+            keyImDoing = keyImDoing.lower()
+
+        boxes[typedex] = boxes[typedex] + keyImDoing
+        return
+    def tickDialogTextBoxes(self):
+        # this will also just check if the dialog boxes are resolved
+        # a separate function will handle the typing and all
+        todelete = []
+        iHaveTyped = False
+        for key in currentGame.dialogTextBoxes:
+            value = currentGame.dialogTextBoxes[key]
+            if not iHaveTyped:
+                self.handleDialogTextTyping(value)
+                iHaveTyped = True
+            if value["finished"] == False:
+                continue # not resolved
+
+            if value["finished"] == "cancel":
+                todelete.append(key)
+                continue
+            
+            # so it's resolved, huh...
+            contentsList = value["boxes"]
+            match key: # sort by name
+                case "fps":
+                    global fps
+                    fps = int(contentsList[0]) # set fps
+                case "editobject": # TODO: FIX LATER
+                    # 0 = dur
+                    # 1 = col
+                    # we should be selecting something
+                    selectedBlock = currentGame.blocksInLevel[self.selectedBlockIndex]
+                    triggerType = selectedBlock.blockType.lower().removeprefix("trigger")
+                    match triggerType:
+                        case "bgcolor" | "groundcolor":
+                            selectedBlock.data[0] = float(contentsList[0])
+                            haha = [int(liar) for liar in contentsList[1].split(",")]
+                            haha.append(255)
+                            selectedBlock.data[1] = tuple(haha)
+                        case "move":
+                            selectedBlock.data[0] = float(contentsList[0])
+                            haha = [int(liar) for liar in contentsList[2].split(",")]
+                            selectedBlock.data[1] = tuple(haha)
+                            selectedBlock.data[9] = [float(contentsList[1])]
+                    # to be a separate function
+                case "editgroups":
+                    print("same story")
+            
+            todelete.append(key)
+
+        for key in todelete:
+            del currentGame.dialogTextBoxes[key]
+        return
     def tickDialogBoxes(self):
         # this will just check if the dialog boxes are resolved and do their according things
         # blocksToBlit = [block for block in self.blocksInLevel if block.getOnScreen() == True]
@@ -1152,6 +1336,60 @@ class EditorBrush(): #for editor
         for deletekey in todelete:
             del currentGame.dialogBoxes[key]
         return
+    def getDialogTextButtons(self,dialogTextBox):
+        rectangles = {}
+        bigRect = dialogTextBox["rect"]
+
+        outerPadding = 10
+        innerPadding = outerPadding
+
+        topLeftBounds = (bigRect.left+outerPadding,bigRect.top+outerPadding)
+        bottomRightBounds = (bigRect.right-outerPadding,bigRect.bottom-outerPadding)
+
+        # 2nd to last of all buttons will be the submit button
+        # last will be cancel
+
+        # make room for label...
+        unlabeledButtonWidth = bottomRightBounds[0]-topLeftBounds[0]
+        labeledButtonWidth = unlabeledButtonWidth/2
+
+        buttonHeight = 40 #arbitrary sorry
+
+        advance_y = buttonHeight + innerPadding
+
+        # MAKE ROOM FOR HEADER!!
+        topLeftBounds = (topLeftBounds[0], topLeftBounds[1] + advance_y)
+
+        pen_y = topLeftBounds[1]
+
+        pen_y -= advance_y # devance!!!
+
+        boxes = dialogTextBox["boxes"]
+
+        # idea; maybe make it index based this time round
+        # make indexes
+        for index in range(boxes.__len__()):
+            pen_y += advance_y
+            # make pwease!
+            addRect = pygame.Rect(0,0,labeledButtonWidth,buttonHeight)
+            addRect.top = pen_y
+            addRect.left = topLeftBounds[0]+(bottomRightBounds[0]-topLeftBounds[0])/2
+            # add rect to the dictionary
+            rectangles["rect"+str(index)] = addRect
+
+        pen_y += advance_y
+        addRect = pygame.Rect(0,0,unlabeledButtonWidth,buttonHeight)
+        addRect.top = pen_y
+        addRect.left = topLeftBounds[0]
+        rectangles["finish"] = addRect
+
+        pen_y += advance_y
+        addRect = pygame.Rect(0,0,unlabeledButtonWidth,buttonHeight)
+        addRect.top = pen_y
+        addRect.left = topLeftBounds[0]
+        rectangles["cancel"] = addRect
+        
+        return rectangles
     def getDialogButtons(self,dialogBox):
         # return each rectangles position
         # it works like the other guys do
@@ -1203,6 +1441,185 @@ class EditorBrush(): #for editor
             # add rect to the dictionary
             rectangles[option] = addRect
         return rectangles
+    def editGroupsButtonCase(self):
+        if self.selectedBlockIndex == -1:
+            return
+        selectedBlock = currentGame.blocksInLevel[self.selectedBlockIndex]
+        idstr = str(selectedBlock.ids).removeprefix("[").removesuffix("]")
+        print("Edit Block Group IDS")
+        print("Current IDS: ", idstr)
+
+        lemego = False
+        while not lemego:
+            try:
+                print("")
+                print("To add an ID, type it normally")
+                print("To remove an ID, type a minus symbol in front of it, no spaces")
+                print("Input nothing to cancel")
+                stringy = input("IDS: ")
+                if stringy == "":
+                    lemego = True
+                    break
+                bleood = [int(lentry) for lentry in stringy.split(",")]
+                for entry in bleood:
+                    if entry < 0:
+                        selectedBlock.ids.remove(abs(entry))
+                    if entry > 0 and not selectedBlock.ids.__contains__(entry):
+                        selectedBlock.ids.append(entry)
+                lemego = True
+            except:
+                print("Ivalid inputty please try again >:3 >:3 >:3")
+        
+        return
+    def editObjectButtonCase(self):
+        if self.selectedBlockIndex == -1:
+            return
+        selectedBlock = currentGame.blocksInLevel[self.selectedBlockIndex]
+        if not selectedBlock.blockType.__contains__("trigger"):
+            #print("Not a trigger")
+            return
+        triggerType = selectedBlock.blockType.lower().removeprefix("trigger")
+        blockData = selectedBlock.data
+        match triggerType:
+            case "bgcolor" | "groundcolor":
+                leRect = pygame.Rect(0,0,400,400)
+                leRect.centery = g_height/2
+                leRect.left = 40
+                currentGame.dialogTextBoxes["editobject"] = {
+                    "rect": leRect,
+                    "boxes": ["",""],
+                    "labels": ["Duration (s):", "RGB Color:"],
+                    "header": "Edit Color Trigger",
+                    "currentTypingBox": 0,
+                    "finished": False
+                }
+            case "move":
+                leRect = pygame.Rect(0,0,400,400)
+                leRect.centery = g_height/2
+                leRect.left = 40
+                currentGame.dialogTextBoxes["editobject"] = {
+                    "rect": leRect,
+                    "boxes": ["","",""],
+                    "labels": ["Duration (s):", "Group: ", "Offset (x,y):"],
+                    "header": "Edit Move Trigger",
+                    "currentTypingBox": 0,
+                    "finished": False
+                }
+        return
+        if self.selectedBlockIndex == -1:
+            return
+        selectedBlock = currentGame.blocksInLevel[self.selectedBlockIndex]
+        if not selectedBlock.blockType.__contains__("trigger"):
+            #print("Not a trigger")
+            return
+        # next check what type of trigger it is
+        # TODO: Fix this input shit with the new popup
+        # THAT YOU WILL MAKE!!!
+        triggerType = selectedBlock.blockType.lower().removeprefix("trigger")
+        #print("type: ", triggerType)
+        blockData = selectedBlock.data
+        match triggerType:
+            case "bgcolor" | "groundcolor":
+                entered_duration = False
+                print("Editing Color Trigger")
+                print("Current values:")
+                print("Duration (in seconds): ", blockData[0])
+                print ("Color (rgba): ", blockData[1])
+                newDuration = blockData[0]
+                newColor = blockData[1]
+                while not entered_duration:
+                    try:
+                        print("")
+                        newDurationInputted = input('Enter new duration (no value to cancel): ')
+                        if newDurationInputted == "":
+                            entered_duration = True
+                            break
+                        newDuration = float(newDurationInputted)
+                        entered_duration = True # after we try to check validity
+                    except: # any error
+                        print("Invalid input, please try again")
+
+                entered_color = False
+                while not entered_color:
+                    try:
+                        print("")
+                        newColorInputted = input("Enter new color (R,G,B) (no value to cancel): ")
+                        if newColorInputted == "":
+                            entered_color = True
+                            break
+                        breakList = newColorInputted.split(",") # split at comma
+                        #print(breakList)
+                        supposed_red = breakList[0]
+                        sup_green = breakList[1]
+                        sup_blue = breakList[2]
+
+                        num_red, num_green, num_blue = int(supposed_red), int(sup_green), int(sup_blue)
+
+                        newColor = (num_red,num_green,num_blue,255) # solid, always
+                        entered_color = True
+                    except:
+                        print("Invalid input, please try again")
+
+                selectedBlock.data[0] = newDuration
+                selectedBlock.data[1] = newColor
+            case "move":
+                entered_duration = False
+                print("Editing Move Trigger")
+                print("Current values:")
+                print("Duration (in seconds): ", blockData[0])
+                print("Target ID: ",str(blockData[9]).removeprefix("[").removesuffix("]"))
+                print ("Offset (x,y): ", blockData[2])
+                newDuration = blockData[0]
+                newOffsets = blockData[2]
+                newIDs = blockData[9]
+                while not entered_duration:
+                    try:
+                        print("")
+                        newDurationInputted = input('Enter new duration (no value to cancel): ')
+                        if newDurationInputted == "":
+                            entered_duration = True
+                            break
+                        newDuration = float(newDurationInputted)
+                        entered_duration = True # after we try to check validity
+                    except: # any error
+                        print("Invalid input, please try again")
+
+                entered_ids = False
+                while not entered_ids:
+                    try:
+                        print("")
+                        newIDInputted = input("Enter new affected ID (no value to cancel): ")
+                        if newIDInputted == "":
+                            entered_ids = True
+                        newIDs = [abs(int(newIDInputted))]
+                        entered_ids = True
+                    except:
+                        print("Invalid input, please try again")
+
+                entered_offsets = False
+                while not entered_offsets:
+                    try:
+                        print("")
+                        newOffsetsInputted = input("Enter new offsets (x,y) (no value to cancel): ")
+                        if newOffsetsInputted == "":
+                            entered_offsets = True
+                            break
+                        breakList = newOffsetsInputted.split(",") # split at comma
+                        #print(breakList)
+                        supposed_x = breakList[0]
+                        supposed_y = breakList[1]
+
+                        num_x, num_y = int(supposed_x), int(supposed_y)
+
+                        newOffsets = (num_x,num_y)
+                        entered_offsets = True
+                    except:
+                        print("Invalid input, please try again")
+
+                selectedBlock.data[0] = newDuration
+                selectedBlock.data[9] = newIDs
+                selectedBlock.data[2] = newOffsets
+        return
     def paint(self):
         #collisionRect = pygame.Rect(self.x-currentGame.cameraX,-self.y+currentGame.cameraY,1,1)
         doX,doY = self.x-currentGame.cameraX,-self.y+currentGame.cameraY
@@ -1221,6 +1638,11 @@ class EditorBrush(): #for editor
                         self.mode = "edit"
                     case "deselect":
                         self.selectedBlockIndex = -1
+                    case "editobject":
+                        # editable object criteria
+                        self.editObjectButtonCase() # need this in a different function ngl
+                    case "editgroups":
+                        self.editGroupsButtonCase()
                     case "save": # this one is gud
                         currentGame.resetLevel()
                         DataSave.save(currentGame.blocksInLevel)
@@ -1234,7 +1656,7 @@ class EditorBrush(): #for editor
                         currentGame.dialogBoxes["load"] = {
                             "rect": gayRect,
                             # i lowkey asked ai for help on this oneliner but I'll remember
-                            "options": [lefile.name.removesuffix(".txt") for lefile in windowsPathList],
+                            "options": [lefile.name.removesuffix(".txt").removesuffix(".json") for lefile in windowsPathList],
                             "chosen": False, # default
                             "header": "Load Level",
                             "scroll": 0
@@ -1296,7 +1718,19 @@ class EditorBrush(): #for editor
                                 except ValueError:
                                     print("Invalid Input")
                         """
-                    case "fps": # cloned LMFAO 2
+                    case "fps":
+                        leRect = pygame.Rect(0,0,400,400)
+                        leRect.centery = g_height/2
+                        leRect.left = 40
+                        currentGame.dialogTextBoxes["fps"] = {
+                            "rect": leRect,
+                            "boxes": [""], # one box 4 fps
+                            "labels": ["FPS: "],
+                            "header": "Set Maximum FPS",
+                            "currentTypingBox": 0,
+                            "finished": False
+                        }
+                    case "fps-diddy": # cloned LMFAO 2
                         global fps
                         letmego = False
                         while not letmego:
@@ -1347,6 +1781,23 @@ class EditorBrush(): #for editor
                         dialogBoxGuy["chosen"] = opcions.index(namelebutton)
                         return
                 return # safe
+        for classies in currentGame.dialogTextBoxes:
+            dialogTextBox = currentGame.dialogTextBoxes[classies]
+            dialogRect = dialogTextBox["rect"]
+            if collisionRect.colliderect(dialogRect):
+                favoritebuttons = self.getDialogTextButtons(dialogTextBox)
+                for namelebutton in favoritebuttons:
+                    buttonbutton = favoritebuttons[namelebutton]
+                    if collisionRect.colliderect(buttonbutton):
+                        # CULPRIT
+                        if namelebutton.__contains__("rect"):
+                            dialogTextBox["currentTypingBox"] = int(namelebutton.removeprefix("rect"))
+                        elif namelebutton == "finish":
+                            dialogTextBox["finished"] = True
+                        elif namelebutton == "cancel":
+                            dialogTextBox["finished"] = "cancel"
+                        return
+                return # safe
         if not currentGame.editorModeSeized:
             match self.mode:
                 case "draw":
@@ -1378,8 +1829,10 @@ class EditorBrush(): #for editor
 
         offsetsX,offsetsY = selectedBlock.rotateOffsets(selectedBlock.getTextureOffsets())
 
-        screenX = selectedBlock.x-currentGame.cameraX+offsetsX
-        screenY = -selectedBlock.y+currentGame.cameraY+offsetsY
+        netGuys = selectedBlock.getNetAffectors()
+        
+        screenX = selectedBlock.x+netGuys[0]-currentGame.cameraX+offsetsX
+        screenY = -selectedBlock.y-netGuys[1]+currentGame.cameraY+offsetsY
         screenX = (screenX-640)*currentGame.cameraZoom+640
         screenY = (screenY-360)*currentGame.cameraZoom+360
 
@@ -1513,6 +1966,7 @@ class EditorBrush(): #for editor
                     self.selectedBlockIndex = -1
                 break
 
+# TODO: Make this support json because .txt files fuck everything up
 class DataSave(): # just to organize things cus they have to be here anyway
     #self.x = x
     #self.y = y
@@ -1520,9 +1974,67 @@ class DataSave(): # just to organize things cus they have to be here anyway
     #self.rotation = rotation
     #self.scale = scale
     seperators = ["#","|","\\"] # first one is the highest level, for seperating blocks. second is for seperating data in blocks, third would be for seperating data in block's custom data
+    jsonExclusive = True #only write json when saving, i'll support both when loading
     def __init__(self):
         pass
+    def load(levelName):
+        filtered = levelName.removesuffix(".txt").removesuffix(".json")
+        # print(filtered)
+        if pathlib.Path("./data/" + filtered + ".json").is_file(): # check if it's a json
+            return DataSave.loadJson(levelName)
+        else:
+            return DataSave.loadTxt(levelName)
     def save(blocksInLevel):
+        DataSave.saveJson(blocksInLevel)
+        if DataSave.jsonExclusive:
+            return
+        DataSave.saveTxt(blocksInLevel)
+        return
+    def saveJson(blocksInLevel):
+        totallyBollocks = []
+        # reformat blocksInLevel to a new array
+        for block in blocksInLevel:
+            totallyBollocks.append(
+                {
+                    "x": block.x,
+                    "y": block.y,
+                    "blockType": block.blockType,
+                    "rotation": block.rotation,
+                    "scale": block.scale,
+                    "ids": block.ids,
+                    "data": block.data # this can just be how it is
+                }
+            )
+        filename = str(datetime.datetime.now()).replace(" ","_").replace(":","-").replace(".","_")
+        saveThisJson = {
+            "songName": currentGame.songName,
+            "blocks": totallyBollocks
+        }
+        with open("./data/" + filename + ".json","w") as file:
+            json.dump(saveThisJson, file, indent=2) #makes data more readable
+            file.close()
+        return
+    def loadJson(levelName):
+        filename = levelName.removesuffix(".json").removesuffix(".txt")
+        loadedData = None
+        with open("./data/" + filename + ".json","r") as file:
+            loadedData = json.load(file)
+            file.close()
+
+        currentGame.songName = loadedData["songName"]
+        currentGame.reloadSong()
+        # blocks in level is probably already reset
+        blocksToLoad = loadedData["blocks"]
+        # oh fuck lmfao it returns the new block list what am i doing lol
+        blocksToReturn = []
+        for block_ish in blocksToLoad:
+            ourBuddy = Block(block_ish["x"],block_ish["y"],block_ish["blockType"],blockTypeTexture[block_ish["blockType"]],block_ish["rotation"],block_ish["scale"])
+            ourBuddy.data = block_ish["data"]
+            ourBuddy.ids = block_ish["ids"]
+            blocksToReturn.append(ourBuddy)
+        #print(currentGame.blocksInLevel)
+        return blocksToReturn
+    def saveTxt(blocksInLevel):
         saveString = "" #literally save ts blud
         # first save song
         saveString += "level" + DataSave.seperators[1]
@@ -1535,13 +2047,18 @@ class DataSave(): # just to organize things cus they have to be here anyway
             blockString += str(block.blockType) + DataSave.seperators[1]
             blockString += str(block.rotation) + DataSave.seperators[1]
             blockString += str(block.scale) + DataSave.seperators[1]
+            for dataPoint in block.data:
+                blockString += str(dataPoint) + DataSave.seperators[2]
+            for id in block.ids:
+                blockString += str(id) + DataSave.seperators[2]
+            blockString += DataSave.seperators[1]
             saveString += str(blockString) + DataSave.seperators[0]
         filename = str(datetime.datetime.now()).replace(" ","_").replace(":","-").replace(".","_")
         with open("./data/" + filename + ".txt","w") as file:
             file.write(saveString)
             file.close()
         return
-    def load(levelName):
+    def loadTxt(levelName):
         # safety
         if levelName.count(".txt") == 0:
             levelName += ".txt"
@@ -1553,13 +2070,40 @@ class DataSave(): # just to organize things cus they have to be here anyway
         blocks.remove("")
         levelArray = []
         for blockString in blocks:
-            blockArray = blockString.split("|")
+            blockArray = blockString.split(DataSave.seperators[1])
             if blockArray[0] == "level":
                 currentGame.songName = blockArray[1]
                 currentGame.reloadSong()
                 continue
             #print(blockArray)
-            levelArray.append(Block(float(blockArray[0]),float(blockArray[1]),blockArray[2],blockTypeTexture[blockArray[2]],float(blockArray[3]),float(blockArray[4])))
+            addTSBlock = Block(float(blockArray[0]),float(blockArray[1]),blockArray[2],blockTypeTexture[blockArray[2]],float(blockArray[3]),float(blockArray[4]))
+            if blockArray.__len__() > 5: #it has the data block and the id block
+                dataArray = blockArray[5].split(DataSave.seperators[2])
+                reconstruct = []
+                for ind in range(dataArray.__len__()-1): #cut off that extra thing from split
+                    val = dataArray[ind]
+                    #print(val)
+                    if ind == 1: # color, special case
+                        colorshites = val.removeprefix("(").removesuffix(")").split(",")
+                        #print(colorshites)
+                        val = (int(colorshites[0]),int(colorshites[1]),int(colorshites[2]),int(colorshites[3]))
+                    elif val != "" and val != "None":
+                        val = float(val)
+                    else:
+                        val = None
+                    #print(val)
+                    reconstruct.append(val)
+                addTSBlock.data = reconstruct
+            if blockArray.__len__() > 6:
+                idStrings = blockArray[6].split(DataSave.seperators[2])
+                idArray = []
+                for lestr in idStrings:
+                    if lestr == "":
+                        continue
+                    idArray.append(int(lestr))
+                addTSBlock.ids = idArray
+            levelArray.append(addTSBlock)
+            
         return levelArray
 # get ready bro
 # Re-ordered the functions to be aligned with old versions's functions.
@@ -1578,6 +2122,9 @@ class Game():
         self.ceilingY = Game.gridSizeInPixels*500
         self.mouseClick = False
         self.mouseHeld = False
+
+        self.bgColor = (0,0,255,255) # blue solid
+        self.groundColor = (255,0,0,255) # red solid
 
         self.currentBrush = EditorBrush()
         self.showHitboxes = True
@@ -1613,6 +2160,8 @@ class Game():
             "buildButtonRect": pygame.Rect(0,0,200,50),
             "editButtonRect": pygame.Rect(0,0,200,50),
             "deselect": pygame.Rect(0,0,200,50),
+            "editobject": pygame.Rect(0,0,200,50),
+            "editgroups": pygame.Rect(0,0,200,50),
 
             "zoomout": pygame.Rect(0,0,50,50),
             "zoomin": pygame.Rect(0,0,50,50),
@@ -1635,6 +2184,7 @@ class Game():
 
         # we're doing boxes
         # can we do a basic hamburger menu
+        """
         self.formatTestes = {
             "goodguyoption": { # name them
                 "rect": pygame.Rect(0,0,400,600), # idk this aint even real
@@ -1642,10 +2192,29 @@ class Game():
                 "chosen": False # string or index of options, if none has been chosen it will be FALSE
             }
         }
+        """
         # rectangles just like editorButtons
+        # TODO: Make it so that this also supports text boxes
+        # IN any way, idrc how u do it...
         self.dialogBoxes = {
 
         }
+        self.dialogTextBoxes = {
+            
+        }
+
+        # Tried
+        """ self.dialogTextBoxes = 
+        {
+            "name": {
+                "rect": pygame.Rect(0,0,width,height),
+                "boxes": ["0.5","100","Hypersonic"], # multiple boxes
+                "header": "Jerkoff session", # don't forget your header!
+                "currentTypingBox": 2, # currently Typing in Hypersonic
+                "finished": False
+            }
+        }
+        """
 
         # create blocks 1-10, im a pos
         """
@@ -1671,9 +2240,11 @@ class Game():
         self.editorButtons["buildButtonRect"].topright = (g_width-40,40)
         self.editorButtons["editButtonRect"].topright = (g_width-40,40 + self.editorButtons["buildButtonRect"].height*1.1)
         self.editorButtons["deselect"].topright = (g_width-40,40 + self.editorButtons["buildButtonRect"].height*1.1*2)
+        self.editorButtons["editobject"].topright = (g_width-40,40 + self.editorButtons["buildButtonRect"].height*1.1*3)
+        self.editorButtons["editgroups"].topright = (g_width-40,40 + self.editorButtons["buildButtonRect"].height*1.1*4)
 
-        self.editorButtons["zoomout"].topleft = (self.editorButtons["buildButtonRect"].left,40 + self.editorButtons["buildButtonRect"].height*1.1*3)
-        self.editorButtons["zoomin"].topright = (g_width-40, 40 + self.editorButtons["buildButtonRect"].height*1.1*3)
+        self.editorButtons["zoomout"].topleft = (self.editorButtons["buildButtonRect"].left,40 + self.editorButtons["buildButtonRect"].height*1.1*5)
+        self.editorButtons["zoomin"].topright = (g_width-40, 40 + self.editorButtons["buildButtonRect"].height*1.1*5)
 
         self.editorButtons["save"].topright = (g_width-40,self.editorButtons["zoomin"].y + self.editorButtons["zoomin"].height*1.1)
         self.editorButtons["load"].topright = (g_width-40,self.editorButtons["save"].y + self.editorButtons["save"].height*1.1*1)
@@ -1697,6 +2268,386 @@ class Game():
         self.song = self.mixer.music
         self.reloadSong()
         return
+    def tickTriggers(self):
+        # TODO: please separate something like something please
+        # Just cache some shit so that the editor doesn't lag like hell
+        # THE GP IS FINE THO!!!
+        # Idea: tick only the most recent trigger of each type?
+        # Keep dreaming
+
+        # also instead of doing playhead shenanigans fall in love with the idea of sorting lists
+        # and then just doing simpler calculations
+        # less loops = less lag
+
+        #print(self.blocksInLevel)
+        def stupidBlockTypeChecker(ab_sus):
+            #print(ab_sus)
+            if (not ab_sus.blockType.__contains__("move")) and (not ab_sus.blockType.__contains__("alpha")):
+                return True # it's ok
+            if ab_sus.data[9].__len__() > 0:
+                return True
+            return False
+
+        allTriggers = [spicy for spicy in self.blocksInLevel if spicy.blockType.__contains__("trigger") and stupidBlockTypeChecker(spicy)]
+        #print(allTriggers)
+        # * all ALIVE triggers, alpha and move triggers with no data[9] length will DIE!
+        
+        # all trigger lists PLEASE descend from this one, less sorting
+
+        # I want to get the most recent triggers, that is the active ones
+        def sortbyblockx(block):
+            return block.x
+
+        # maybe sort allTriggers?
+        allTriggers.sort(key=sortbyblockx)
+
+        currentPosition = self.player1.x
+        # what triggers actually need to start?
+        # I want to get the end of the triggers without doing them, I'm going to estimate which ones are in need of
+        # completing and then do the calculation of their actual progress
+        """
+        case "speed0":
+            startingSpeed = (Game.gridSizeInPixels*8.36820083682)/60
+        case "speed1":  
+            startingSpeed = (Game.gridSizeInPixels*10.3761348898)/60
+        case "speed2":
+            startingSpeed = (Game.gridSizeInPixels*12.9032258065)/60
+        case "speed3":
+            startingSpeed = (Game.gridSizeInPixels*15.5945419103)/60
+        """
+
+        # assume we are at the fastest speed, this prevents mishaps.
+        # it's like VAC, it's never wrong but there are some false negatives
+        # Here it's false positives, we're about to get the actual value
+        # FASTER THIS TIME!
+
+        # my brain is fucked how was I going to do this
+        # So I need to get the triggers that need to be updated
+        # Those are ones that we are past their start, but not ones that we are definitely past their end
+        speedTable = [
+            (Game.gridSizeInPixels*8.36820083682)/60,
+            (Game.gridSizeInPixels*10.3761348898)/60,
+            (Game.gridSizeInPixels*12.9032258065)/60,
+            (Game.gridSizeInPixels*15.5945419103)/60
+        ]
+        speedSizesTable = [
+            80*1.2,
+            80*1.2,
+            80*1.8,
+            80*2.1
+        ]
+        positionPadding=120 #by 2 blocks
+
+        estimatedNeedyTriggers = [baby for baby in allTriggers if baby.x+speedTable[3]*60*baby.data[0]+positionPadding >= currentPosition and baby.x - positionPadding <= currentPosition]
+
+        # estimated triggers boosts editor performance by miles
+        # but hinders game performance by a miniscule amount
+        # if we can improve performance in other ways, it is a net positive all around!
+
+        triggerTypeTableThenListBehind = {}
+        tTypes = ["bgcolor","groundcolor","move"]
+        for shites in tTypes:
+            triggerTypeTableThenListBehind[shites] = [bigboy for bigboy in allTriggers if bigboy.x - positionPadding < currentPosition and bigboy.blockType.lower().removeprefix("trigger") == shites]
+        
+        # we can get all the portals in the level once, and then do other list filters other ways
+        # the main hindrance was probably the need to re-read self.blocksInLevel like 400 fucking times
+        allSpeedPortals = [asmr for asmr in self.blocksInLevel if asmr.blockType.__contains__("speed")]
+
+        # makes logic more straightforward
+        estimatedNeedyTriggers.sort(key=sortbyblockx,reverse=True)
+        allSpeedPortals.sort(key=sortbyblockx)
+
+        asp_len = allSpeedPortals.__len__() # run once
+
+        # like if I need to re-filter a list I don't have to re-sort it
+        # anything in the for loop is ran estimatedNeedyTrigger times, if I don't need to then
+        # that's just performance im giving up for NOTHING!
+        for trigger in estimatedNeedyTriggers:
+            # most of the stuff here we will keep the same, but I want to remove the playhead logic
+            # because it's stupid
+            # replaced with better logic
+            
+            # find the trigger end
+            triggerStart = trigger.x
+            lastTriggerProgress = trigger.triggerProgress # IMPORTANT
+            triggerEnd = 0 # unknown
+
+            # find starting speed
+            portalsBehind = [guy for guy in allSpeedPortals if guy.x-speedSizesTable[int(guy.blockType.removeprefix("speed"))]/2 < triggerStart]
+
+            # no need to re-sort, it's already covered
+            startingSpeed = speedTable[1] # default speed
+            if portalsBehind.__len__() > 0:
+                startingSpeed = speedTable[int(portalsBehind[portalsBehind.__len__()-1].blockType.removeprefix("speed"))]
+
+            # so before by not using a rect that was my way of improving performance
+            # but honestly I have to figure out how to do spans
+
+            exit = False
+            index = portalsBehind.__len__() # start at index
+
+            time_to_make_up = trigger.data[0]
+            currentSpeed = startingSpeed
+
+            currentTriggerEnd = triggerStart
+            while not exit:
+                if asp_len-1 < index:
+                    #print(currentSpeed*60*time_to_make_up)
+                    currentTriggerEnd += currentSpeed*60*time_to_make_up
+                    exit = True
+                    break # break out of loop
+                itemAtIndex = allSpeedPortals[index] # this is the next speed portal
+                food = int(itemAtIndex.blockType.removeprefix("speed"))
+                touch = itemAtIndex.x-speedSizesTable[food]/2
+                if touch > currentTriggerEnd+currentSpeed*60*time_to_make_up:
+                    currentTriggerEnd += currentSpeed*60*time_to_make_up
+                    exit = True
+                    break # stop the loop, nothing more to do
+                # deduct time made up before the next speed portal (cur index)
+                time_to_make_up -= (touch-currentTriggerEnd)/(currentSpeed*60)
+                #print(time_to_make_up)
+
+                # change speeds
+                currentSpeed = speedTable[food]
+                currentTriggerEnd = touch
+
+                # bump index
+                index+=1
+
+            triggerEnd = currentTriggerEnd
+            if (triggerEnd < currentPosition) and trigger.triggerProgress >= 1: # we have to update non-complete triggers
+                #print("it's so voer")
+                continue # immediately fuck this if it's not actually a trigger that needs help
+
+            # we then update the triggers
+            if (triggerEnd-triggerStart) > 0:
+                gradient = (currentPosition-triggerStart)/(triggerEnd-triggerStart) # smart
+            else:
+                gradient = bool2Int(currentPosition > triggerStart) # fuck you
+                #print(gradient)
+            #print("raw gradient: ", gradient)
+            if gradient > 1:
+                #print("Gradient is over 1, this is bad")
+                #print("UR FILTERING SUX")
+                gradient = 1
+            elif gradient < 0:
+                #print("Gradient is below 0, that's also bad")
+                #print("UR FILTERING SUX")
+                gradient = 0
+
+            trigger.triggerProgress = gradient
+
+            triggerType = trigger.blockType.lower().removeprefix("trigger")
+
+            # to find the old value, we have to devance the color
+            def findStartingValue(curval,finalval,progress):
+                return curval-(finalval*progress)
+            #print(findStartingValue(50,100,0.5)) # TEST
+
+            # or just use the table of similar trigger types
+            beginningValue = None
+            myown = triggerTypeTableThenListBehind[triggerType]
+            behindex = myown.index(trigger)-1
+            
+            if behindex >= 0:
+                previousTrigger = myown[behindex]
+            else:
+                previousTrigger = Block(0,0,trigger.blockType,blockTypeTexture[trigger.blockType],90,1) # this might work update:didn't
+
+            middleValue = None
+            if triggerType.__contains__("color"):
+                beginningValue = previousTrigger.data[1] # yes
+                finalValue = trigger.data[1]
+                middleValue = (math.floor(lerp(beginningValue[0],finalValue[0],gradient)),math.floor(lerp(beginningValue[1],finalValue[1],gradient)),math.floor(lerp(beginningValue[2],finalValue[2],gradient)),255)
+
+
+            
+            #print(beginningValue)
+
+            match triggerType:
+                case "bgcolor":
+                    self.bgColor = middleValue
+                case "groundcolor":
+                    self.groundColor = middleValue
+                case "move":
+                    # find all blocks that are affected
+                    if trigger.data[9].__len__() == 0:
+                        continue
+                    infected_id = trigger.data[9][0] # one and only ids
+                    infex = str(self.blocksInLevel.index(trigger))
+                    affectedBlocks = [hey for hey in self.blocksInLevel if hey.ids.__contains__(infected_id)]
+                    #print(affectedBlocks)
+                    for ablock in affectedBlocks:
+                        currentValue = ablock.offsetAffectors.get(infex,(0,0))
+                        curX, curY = currentValue[0], currentValue[1]
+                        finX, finY = trigger.data[2][0], trigger.data[2][1]
+                        ogX, ogY = findStartingValue(
+                            curX, finX, lastTriggerProgress
+                        ), findStartingValue(
+                            curY, finY, lastTriggerProgress
+                        )
+                        #print("og: ", (ogX,ogY))
+                        #print("gradient: ", gradient)
+                        #print("cur: ", (curX,curY))
+                        #print("fin: ", (finX,finY))
+                        ablock.offsetAffectors[infex] = (lerp(ogX,finX,gradient),lerp(ogY,finY,gradient))
+                        ablock.updateHitbox()
+            # AND REMEMBER TO APPLY THE SMART LOGIC!!!
+
+        return
+        # return self.tickTriggersOld()
+    def tickTriggersOld(self):
+        # amazing
+        # we only want triggers, those that have not reached 100% progress and are not going to start being progressed
+        currentPosition = self.player1.x
+        activeTriggers = [spicy for spicy in self.blocksInLevel if spicy.blockType.__contains__("trigger") and ( ( spicy.triggerProgress < 1 and spicy.x <= currentPosition)  or ( self.editorMode and spicy.x <= currentPosition ) )]
+        triggersInLevel = [spicy for spicy in self.blocksInLevel if spicy.blockType.__contains__("trigger")]
+
+        def sortbyx(block):
+            return block.x
+        
+        activeTriggers.sort(key=sortbyx)
+        # magic happens here
+        for trigger in activeTriggers:
+            triggerStart = trigger.x
+            triggerEnd = 0 # unknown!!!
+            # find starting speed
+            # also you might think that since every block position is its center, this is fucked, but
+            # it will simply just hit the portal immediately when it does the playhead
+            # so no issue
+            def giantess(block):
+                simulated = 1
+                match block.blockType:
+                    case "speed0":
+                        simulated = pygame.Rect(0,0,block.blockSize*1.2,block.blockSize*1.5).width
+                        #self.shOffsets = [0,0]
+                    case "speed1":
+                        simulated = pygame.Rect(0,0,block.blockSize*1.2,block.blockSize*2).width
+                        #self.shOffsets = [0,0]
+                    case "speed2":
+                        simulated = pygame.Rect(0,0,block.blockSize*1.8,block.blockSize*2).width
+                        #self.shOffsets = [0,0]
+                    case "speed3":
+                        simulated = pygame.Rect(0,0,block.blockSize*2.1,block.blockSize*2).width
+                return simulated
+            portalsInLevel = [leportal for leportal in self.blocksInLevel if leportal.blockType.__contains__("speed") and leportal.x-giantess(leportal)/2 < triggerStart]
+            # ai helped with this one just a little, idfk how to sort lists
+            # it didn't write any code tho so fairs
+            startingSpeed = 0
+            if portalsInLevel.__len__() < 1:
+                startingSpeed = (Game.gridSizeInPixels*8.36820083682)/60
+            else:
+                portalsInLevel.sort(key=sortbyx)
+                lastPortal = portalsInLevel[portalsInLevel.__len__()-1] # get last in list
+                match lastPortal.blockType:
+                    case "speed0":
+                        startingSpeed = (Game.gridSizeInPixels*8.36820083682)/60
+                    case "speed1":  
+                        startingSpeed = (Game.gridSizeInPixels*10.3761348898)/60
+                    case "speed2":
+                        startingSpeed = (Game.gridSizeInPixels*12.9032258065)/60
+                    case "speed3":
+                        startingSpeed = (Game.gridSizeInPixels*15.5945419103)/60
+
+            # now we must find at which point it ends
+            # I'm thinking of doing a little "middle portal" shenanigans
+            # but I will keep it simple and use the playhead technique
+            timeSimulated = 0
+            playhead_x = triggerStart
+            speed_at_the_moment = startingSpeed
+            exit_this_hellhole = False
+            portalsInFront = [leportal for leportal in self.blocksInLevel if leportal.x-giantess(leportal)/2 > triggerStart]
+            while not exit_this_hellhole:
+                playhead_x += speed_at_the_moment/(fps/60)
+                timeSimulated += 1/fps
+                if timeSimulated > trigger.data[0]:
+                    exit_this_hellhole = True
+                    triggerEnd = playhead_x
+                    break
+                for tamale in portalsInFront:
+                    filtered = tamale.x-giantess(tamale)/2
+                    if playhead_x >= filtered:
+                        match tamale.blockType:
+                            case "speed0":
+                                speed_at_the_moment = (Game.gridSizeInPixels*8.36820083682)/60
+                            case "speed1":  
+                                speed_at_the_moment = (Game.gridSizeInPixels*10.3761348898)/60
+                            case "speed2":
+                                speed_at_the_moment = (Game.gridSizeInPixels*12.9032258065)/60
+                            case "speed3":
+                                speed_at_the_moment = (Game.gridSizeInPixels*15.5945419103)/60
+
+            # THE GRADIENT IS CREATED
+            # Find percent completion using playerx
+            # illustration: 
+            # 
+            #      player (0.5)
+            #          |
+            # |__________________|
+            # 0     trigger      1
+            # 
+            gradient = (currentPosition - triggerStart) / (triggerEnd - triggerStart)
+            if gradient > 1: # fix bugs
+                gradient = 1
+            if gradient < 0:
+                gradient = 0
+            
+            trigger.triggerProgress = gradient
+            similarTriggersPrior = [letrig for letrig in self.blocksInLevel if letrig.blockType == trigger.blockType and letrig.x < triggerStart]
+
+            lastSimilarTrigger = None
+            
+            if similarTriggersPrior.__len__() < 1:
+                # fake block to get default data from
+                lastSimilarTrigger = Block(0,0,trigger.blockType,blockTypeTexture[trigger.blockType],90,1)
+            else:
+                similarTriggersPrior.sort(key=sortbyx)
+                lastSimilarTrigger = similarTriggersPrior[similarTriggersPrior.__len__()-1]
+
+            # finally, trigger updation.
+            triggerType = trigger.blockType.lower().removeprefix("trigger")
+            if triggerType.__contains__("color"):
+                startingValue = lastSimilarTrigger.data[1]
+                finalValue = trigger.data[1]    
+                currentValue = (math.floor(lerp(startingValue[0],finalValue[0],gradient)), math.floor(lerp(startingValue[1],finalValue[1],gradient)), math.floor(lerp(startingValue[2],finalValue[2],gradient)), 255)
+                #print(currentValue)
+            match triggerType:
+                case "bgcolor":
+                    self.bgColor = currentValue
+                case "groundcolor":
+                    self.groundColor = currentValue
+                        
+
+                
+        # how to create trigger gradient:
+        # move backwards from trigger start until u hit a speed portal
+        # that is your speed when u hit the trigger!!!
+        # then go back to trigger start and move forward
+        # change playhead speed all the same if you hit a portal
+        # when you are done, log the position where the trigger ends
+
+        # FIGURE OUT HOW TO DO MATH DO FIND OG COLOR
+        # TRIGGER PROGRESS AND SHIEEEET
+        
+        return
+        for block in triggersInLevel:
+            triggerPosition = block.x
+            # just fuck duration for now. make it block-based
+            # TODO: use math, similar to 50% opacity problems, to figure out original color
+            # BASED ON THE TRIGGER'S PROGRESS
+
+            # scrap that it's useless anyway
+            if triggerPosition <= currentPosition:
+                # apply trigger logic.
+                triggerType = block.blockType.lower().removeprefix("trigger")
+                block.triggerProgress = 1 # fully progressed
+                match triggerType:
+                    case "bgcolor":
+                        self.bgColor = block.data[1] # color
+                    case "groundColor":
+                        self.groundColor = block.data[1] # color
+                    
+        return
     def reloadSong(self): # so i can do that
         self.song.unload()
         self.song.load("./resources/music/" + self.songName + ".ogg") #only use ogg files
@@ -1704,6 +2655,8 @@ class Game():
     def resetLevel(self):
         self.floorY = 0
         self.ceilingY = Game.gridSizeInPixels*500
+        self.groundColor = (255,0,0,255)
+        self.bgColor = (0,0,255,255)
         self.song.stop()
         self.song.rewind()
         self.player1.wavePoints = []
@@ -1731,6 +2684,7 @@ class Game():
         return sortedList
     def perFrameUpdate(self):
         self.player1.physicsTick()
+        self.tickTriggers()
     def updateCameraNEW(self):
         # rewrite because it's really shitty the old one
         camOffset = -350
@@ -1812,7 +2766,7 @@ class Game():
         # (groundRect.left-640)*self.cameraZoom+640
         groundRect.topleft = (groundRect.left,(groundRect.top-360)*self.cameraZoom+360)
         # pygame.draw.rect(display,(255,0,0),groundRect)
-        render.draw_color = (255,0,0,255)
+        render.draw_color = self.groundColor
         render.fill_rect(groundRect)
 
         # and ceiling
@@ -1820,7 +2774,7 @@ class Game():
         ceilingRect.bottomleft = (0,-self.ceilingY+self.cameraY)
         ceilingRect.bottomleft = (ceilingRect.left,(ceilingRect.bottom-360)*self.cameraZoom+360)
         # pygame.draw.rect(display,(255,0,0),ceilingRect)
-        render.draw_color = (255,0,0,255)
+        render.draw_color = self.groundColor
         render.fill_rect(ceilingRect)
         return
     def drawLogoSDL(self):
@@ -1855,7 +2809,7 @@ class Game():
         # blocksToBlit = self.blocksInLevel.copy() # Very important to copy
         # also very performance shitty...
 
-        blocksToBlit = [block for block in self.blocksInLevel if block.getOnScreen() == True]
+        blocksToBlit = [block for block in self.blocksInLevel if block.getOnScreen() and ((not block.blockType.lower().__contains__("trigger")) or self.editorMode) == True]
 
         for block in blocksToBlit:
             #block.blitSpecialTexture()
@@ -1905,17 +2859,23 @@ class Game():
         currentSongTime = 0
         speedGoingAt = (Game.gridSizeInPixels*10.3761348898)/60
         exit = False
+        """
         portalsInLevel = []
         for block in self.blocksInLevel:
             if block.blockType.count("speed") > 0:
                 portalsInLevel.append(block)
+        """
+        # sort
+        # efficient sorting, so only "collidable" portals are added
+        portalsInLevel = [block for block in self.blocksInLevel if block.blockType.count("speed") > 0]
         while not exit:
             currentX+=speedGoingAt/(fps/60) # fps level precision boiii
             collisionRect = pygame.Rect(0,0,1,Game.gridSizeInPixels*500)
             collisionRect.bottomleft = (currentX,0)
+            # portalsInLevel = [block for block in self.blocksInLevel if block.blockType.count("speed") > 0 and (block.x - 80*3 < currentX and block.x + 80*3 > currentX)]
             for block in portalsInLevel:
                 if block.specialHitboxRect.colliderect(collisionRect):
-                    portalsInLevel.remove(block)
+                    portalsInLevel.remove(block) # ACCEPTABLE. DO NOT REMOVE
                     match block.blockType:
                         case "speed0":
                             speedGoingAt = (Game.gridSizeInPixels*8.36820083682)/60
@@ -2017,6 +2977,10 @@ class Game():
                     self.sdlTextureCache[key] = sdl2.Texture.from_surface(render,font.render("Edit Mode",True,(0,0,0)))
                 case "deselect":
                     self.sdlTextureCache[key] = sdl2.Texture.from_surface(render,font.render("Deselect",True,(0,0,0)))
+                case "editobject":
+                    self.sdlTextureCache[key] = sdl2.Texture.from_surface(render,font.render("Edit Object",True,(0,0,0)))
+                case "editgroups":
+                    self.sdlTextureCache[key] = sdl2.Texture.from_surface(render,font.render("Edit Groups",True,(0,0,0)))
                 case "save":
                     self.sdlTextureCache[key] = sdl2.Texture.from_surface(render,lilFont.render("Save Level",True,(0,0,0)))
                 case "load":
@@ -2250,6 +3214,68 @@ class Game():
         render.fill_rect(self.editorButtons["noclip"]) # always at the party
         text.draw(dstrect=(self.editorButtons["noclip"].centerx-text.width/2,self.editorButtons["noclip"].centery-text.height/2))
         return
+    def drawDialogTextBoxes(self):
+        # most le code is le same
+        font = pygame.font.Font("./resources/fonts/MSGOTHIC.TTC",30)
+        for name in self.dialogTextBoxes:
+            dialogTextBox = self.dialogTextBoxes[name]
+            render.draw_color = (255,255,255,128)
+            render.fill_rect(dialogTextBox["rect"])
+
+            optionRects = self.currentBrush.getDialogTextButtons(dialogTextBox)
+            
+
+            padded_width = dialogTextBox["rect"].width - 10*2
+
+            fakeRect = pygame.Rect(0,0,padded_width,40)
+            headerText = sdl2.Texture.from_surface(render,font.render(dialogTextBox["header"],True,(0,0,0)))
+            fakeRect.topleft = dialogTextBox["rect"].topleft
+            fakeRect.topleft = (fakeRect.left+10,fakeRect.top+10)
+            headerText.draw(dstrect=fakeRect)
+
+            for option_name in optionRects:
+                drawThisRect = optionRects[option_name]
+                if option_name.__contains__("rect"):
+                    if dialogTextBox["boxes"][dialogTextBox["currentTypingBox"]] == dialogTextBox["boxes"][int(option_name.removeprefix("rect"))]:
+                        render.draw_color = (0,255,0,255) #g
+                    else:
+                        render.draw_color = (255,255,255,255) # full white for options
+                else:
+                    render.draw_color = (255,255,255,255)
+                render.fill_rect(drawThisRect)
+
+                # TODO: cache
+                # TODO #2: Text spritesheet
+
+                if option_name.__contains__("rect"):
+                    text_to_render = dialogTextBox["boxes"][int(option_name.removeprefix("rect"))]
+                    if text_to_render == "":
+                        text_to_render = " "
+                else:
+                    text_to_render = option_name
+
+                text_to_render = "     " + text_to_render + "     "
+
+                text = sdl2.Texture.from_surface(render,font.render(text_to_render,True,(0,0,0)))
+                textRect = pygame.Rect(0,0,round(drawThisRect.width*0.9),round(drawThisRect.height*0.9))
+                textRect.center = drawThisRect.center
+                text.draw(dstrect=textRect)
+
+                # render label
+                if not option_name.__contains__("rect"):
+                    continue
+
+                # check if there is a label
+                if int(option_name.removeprefix("rect")) > dialogTextBox["labels"].__len__()-1:
+                    continue
+
+                label_text = dialogTextBox["labels"][int(option_name.removeprefix("rect"))]
+                labrador = sdl2.Texture.from_surface(render,font.render(label_text,True,(0,0,0)))
+                textRect = pygame.Rect(0,0,round(drawThisRect.width*0.9),round(drawThisRect.height*0.9))
+                textRect.center = drawThisRect.center
+                textRect.left -= drawThisRect.width
+                labrador.draw(dstrect=textRect)
+            return
     def drawDialogBoxes(self): #SDL is assumed
         # most of the code is the same
         font = pygame.font.Font("./resources/fonts/MSGOTHIC.TTC",30)
@@ -2295,6 +3321,7 @@ class Game():
         #self.drawEditorButtons()
         self.drawEditorButtonsSDL()
         self.drawDialogBoxes() # make me cool
+        self.drawDialogTextBoxes()
         #renderBoldFont("make sum good for me boaaa",720/2,0,40)
         return
     def editorLoop(self):
@@ -2317,7 +3344,10 @@ class Game():
             self.player1.y -= (speed*dMult)*(keys[pygame.K_s])
             self.player1.x += (speed*dMult)*(keys[pygame.K_d])
             self.player1.x -= (speed*dMult)*(keys[pygame.K_a])
-        
+
+        # previewMode
+        self.tickTriggers()
+
         self.currentBrush.updatePosition()
         if not self.editorModeSeized:
             if keys[pygame.K_e] and not prevKeys[pygame.K_e]:
@@ -2367,14 +3397,15 @@ class Game():
         # NOW SECTIONED OUT
 
         # testing for editor mode seizing
-        if keys[pygame.K_l] and not prevKeys[pygame.K_l]:
-            self.editorModeSeized = not self.editorModeSeized
+        #if keys[pygame.K_l] and not prevKeys[pygame.K_l]:
+        #    self.editorModeSeized = not self.editorModeSeized
 
         # if there are ANY dialogue boxes
         # SEIZE THE GAME!!!
-        if self.dialogBoxes.__len__() > 0:
+        if self.dialogBoxes.__len__() > 0 or self.dialogTextBoxes.__len__() > 0:
             self.editorModeSeized = True
             self.currentBrush.tickDialogBoxes() # yah
+            self.currentBrush.tickDialogTextBoxes()
         else:
             self.editorModeSeized = False # no more pain
 
@@ -2489,7 +3520,7 @@ while running:
 
     # display.fill("blue")
 
-    render.draw_color = (0,0,255,255)
+    render.draw_color = currentGame.bgColor
     render.clear()
 
     currentGame.tickGame()
