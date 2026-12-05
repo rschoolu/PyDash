@@ -233,9 +233,9 @@ class Player(): # Most likely will be a shell, with a function called "tickPlaye
             hypotenuse_length *= currentGame.cameraZoom
 
             spanRect = pygame.Rect(rectLeft,rectTop,span_width*currentGame.cameraZoom,span_height*currentGame.cameraZoom)
-            goody2Tex = sdl2.Texture(render,(hypotenuse_length,int(20*(currentGame.cameraZoom/0.85))),target=True)
+            goody2Tex = sdl2.Texture(render,(hypotenuse_length,abs(int(20*(currentGame.cameraZoom/0.85)))),target=True)
 
-            betterErect = pygame.Rect(0,0,hypotenuse_length,int(20*(currentGame.cameraZoom/0.85)))
+            betterErect = pygame.Rect(0,0,hypotenuse_length,abs(int(20*(currentGame.cameraZoom/0.85))))
             betterErect.center = spanRect.center
 
             betterErect.topleft = (betterErect.left,betterErect.top+10)
@@ -371,7 +371,7 @@ class Player(): # Most likely will be a shell, with a function called "tickPlaye
 
         # FPS GO BRRRR
         # It really did. Hypersonic goes at 200/240 fps now!!!
-        collidableBlocks = [block for block in currentGame.blocksInLevel if abs(block.x-self.x) < 80*3 and abs(block.y-self.y) < 80*3]
+        collidableBlocks = [block for block in currentGame.blocksInLevel if abs(block.getNetPosition()[0]-self.x) < 80*3 and abs(block.getNetPosition()[1]-self.y) < 80*3]
         
         for block in collidableBlocks:
             if block.blockHitboxRect != False:
@@ -869,6 +869,9 @@ class Block():
             totalX += affector[0]
             totalY += affector[1]
         return (totalX,totalY)
+    def getNetPosition(self):
+        na = self.getNetAffectors()
+        return (self.x + na[0],self.y + na[1])
     def setDefaultTriggerValues(self):
         triggerType = self.blockType.lower().removeprefix("trigger")
         # if statements, more nuanced
@@ -986,22 +989,22 @@ class Block():
         self.updateHitbox()
     def updateHitbox(self):
         rotBHOffsets,rotDHOffsets,rotSHOffsets = self.rotateOffsets(self.bhOffsets),self.rotateOffsets(self.dhOffsets),self.rotateOffsets(self.shOffsets)
-        netAffector = self.getNetAffectors()
+        #netAffector = self.getNetAffectors()
         #print(netAffector)
         #print(self.offsetAffectors)
         if self.blockHitboxRect:
-            self.blockHitboxRect.center = (self.x+netAffector[0]+rotBHOffsets[0],-self.y-netAffector[1]+rotBHOffsets[1])
+            self.blockHitboxRect.center = (self.getNetPosition()[0]+rotBHOffsets[0],-self.getNetPosition()[1]+rotBHOffsets[1])
         if self.damageHitboxRect:
-            self.damageHitboxRect.center = (self.x+netAffector[0]+rotDHOffsets[0],-self.y-netAffector[1]+rotDHOffsets[1])
+            self.damageHitboxRect.center = (self.getNetPosition()[0]+rotDHOffsets[0],-self.getNetPosition()[1]+rotDHOffsets[1])
         if self.specialHitboxRect:
-            self.specialHitboxRect.center = (self.x+netAffector[0]+rotSHOffsets[0],-self.y-netAffector[1]+rotSHOffsets[1])
+            self.specialHitboxRect.center = (self.getNetPosition()[0]+rotSHOffsets[0],-self.getNetPosition()[1]+rotSHOffsets[1])
     def getSpecialTextureImage(self):
         if self.textureStr.count("portals") < 1 or self.textureStr.count("speed") > 0:
             return False
         # still returns a surface lol SDL2 cucked
         return pygame.image.load(self.textureStr.replace("front","back"))#.convert_alpha() #performance hell
     def getOnScreen(self):
-        return ((currentGame.cameraX+300-self.x)*currentGame.cameraZoom < 80*5 and ((currentGame.cameraX+300)-self.x)*currentGame.cameraZoom > -80*13 and ((currentGame.cameraY-520)-self.y)*currentGame.cameraZoom < 80*4 and ((currentGame.cameraY-520)-self.y)*currentGame.cameraZoom > -80*7)
+        return ((currentGame.cameraX+300-self.getNetPosition()[0])*currentGame.cameraZoom < 80*5 and ((currentGame.cameraX+300)-self.getNetPosition()[0])*currentGame.cameraZoom > -80*13 and ((currentGame.cameraY-520)-self.getNetPosition()[1])*currentGame.cameraZoom < 80*4 and ((currentGame.cameraY-520)-self.getNetPosition()[1])*currentGame.cameraZoom > -80*7)
         # isItActuallyOnScreen = False
         # gridSpacesOnScreen = round(g_width/(80/currentGame.cameraZoom))
         # [Redacted]
@@ -1032,7 +1035,7 @@ class Block():
 
         rotTexOffsets = self.rotateOffsets(self.textureOffsets)
 
-        coolRect.center = (self.x-currentGame.cameraX + rotTexOffsets[0],-self.y+currentGame.cameraY + rotTexOffsets[1])
+        coolRect.center = (self.getNetPosition()[0]-currentGame.cameraX + rotTexOffsets[0],-self.getNetPosition()[1]+currentGame.cameraY + rotTexOffsets[1])
         coolRect.center = ((coolRect.centerx-640)*currentGame.cameraZoom+640,(coolRect.centery-360)*currentGame.cameraZoom+360)
         
         tempImage.angle = (self.rotation-90)%360
@@ -1058,12 +1061,12 @@ class Block():
 
         rotTexOffsets = self.rotateOffsets(self.textureOffsets)
 
-        netAffectors = self.getNetAffectors()
+        #netAffectors = self.getNetAffectors()
 
-        filteredX = self.x + netAffectors[0]
-        filteredY = self.y + netAffectors[1]
+        #filteredX = self.x + netAffectors[0]
+        #filteredY = self.y + netAffectors[1]
 
-        coolRect.center = (filteredX-currentGame.cameraX + rotTexOffsets[0],-filteredY+currentGame.cameraY + rotTexOffsets[1])
+        coolRect.center = (self.getNetPosition()[0]-currentGame.cameraX + rotTexOffsets[0],-self.getNetPosition()[1]+currentGame.cameraY + rotTexOffsets[1])
         coolRect.center = ((coolRect.centerx-640)*currentGame.cameraZoom+640,(coolRect.centery-360)*currentGame.cameraZoom+360)
         
         tempImage.angle = (self.rotation-90)%360
@@ -1130,6 +1133,9 @@ blockTypeTexture = {
     "triggerMove": "./resources/blocks/triggers/edit_eMoveComBtn_001.png" # does NOT come from 2.0!!!!(form 2.2)
 }
 
+# TODO: Make this support multiple selected objects idc how u do it
+# Maybe make it so that it actually stores the blocks and not the indexes?
+# That would help!
 class EditorBrush(): #for editor
     def __init__(self):
         self.x = 0
@@ -1140,6 +1146,8 @@ class EditorBrush(): #for editor
         self.scale = 1
         self.mode = "draw"
         self.selectedBlockIndex = 0 #index in blocksInLevel
+        self.selectedBlocks = []
+        # actual blocks can be modified directly in this list because they are pointers to actual blocksInLevel's block
         self.textureImage = pygame.image.load(self.texture)#.convert_alpha()
         self.textureImageSDL = sdl2.Texture.from_surface(render,self.textureImage)
 
@@ -1228,7 +1236,7 @@ class EditorBrush(): #for editor
 
             pygame.K_a,pygame.K_b,pygame.K_c,pygame.K_d,pygame.K_e,pygame.K_f,pygame.K_g,pygame.K_h,pygame.K_i,pygame.K_j,
             pygame.K_k,pygame.K_l,pygame.K_m,pygame.K_n,pygame.K_o,pygame.K_p,pygame.K_q,pygame.K_r,pygame.K_s,pygame.K_t,
-            pygame.K_u,pygame.K_v,pygame.K_w,pygame.K_x,pygame.K_y,pygame.K_z,pygame.K_SPACE,pygame.K_PERIOD,pygame.K_COMMA
+            pygame.K_u,pygame.K_v,pygame.K_w,pygame.K_x,pygame.K_y,pygame.K_z,pygame.K_SPACE,pygame.K_PERIOD,pygame.K_COMMA,pygame.K_MINUS
         ]
 
         boxes = dialogTextBox["boxes"]
@@ -1267,9 +1275,11 @@ class EditorBrush(): #for editor
                 iHaveTyped = True
             if value["finished"] == False:
                 continue # not resolved
-
+            
             if value["finished"] == "cancel":
                 todelete.append(key)
+                if key == "editgroups":
+                    del currentGame.dialogBoxes[key]
                 continue
             
             # so it's resolved, huh...
@@ -1282,7 +1292,12 @@ class EditorBrush(): #for editor
                     # 0 = dur
                     # 1 = col
                     # we should be selecting something
-                    selectedBlock = currentGame.blocksInLevel[self.selectedBlockIndex]
+                    if self.selectedBlocks.__len__() > 1:
+                        print("Why is there more than one block selected?")
+                        ansler = input("Answer: ")
+                        print(f'Ehh!? "{ansler}"!? Bullshit!!!')
+                        print(0/0)
+                    selectedBlock = self.selectedBlocks[0] #only one, right?
                     triggerType = selectedBlock.blockType.lower().removeprefix("trigger")
                     match triggerType:
                         case "bgcolor" | "groundcolor":
@@ -1298,8 +1313,22 @@ class EditorBrush(): #for editor
                             print(selectedBlock.data)
                     # to be a separate function
                 case "editgroups":
-                    print("same story")
-            
+                    addThisID = int(contentsList[0])
+                    for block in self.selectedBlocks:
+                        if not block.ids.__contains__(addThisID):
+                            block.ids.append(addThisID)
+                    value["finished"] = False # set finished to false
+                    # rebuild dialog options for companion box
+                    companion = currentGame.dialogBoxes[key]
+                    if companion["options"].__contains__(str(addThisID)):
+                        2+2 # see if it's already in there we're fine
+                    elif companion["options"].__contains__(str(addThisID) + "*"):
+                        companion["options"][companion["options"].index(str(addThisID)+"*")] = str(addThisID)
+                    else:
+                        companion["options"].append(str(addThisID))
+                    #del currentGame.dialogBoxes[key] # delete other box
+                    # this runs after tickDialogBoxes so we good boa
+                    break # escape the todelete virus but only with finish
             todelete.append(key)
 
         for key in todelete:
@@ -1313,7 +1342,8 @@ class EditorBrush(): #for editor
             value = currentGame.dialogBoxes[key]
             if value == None: #safeguard
                 continue
-            if value["chosen"] == False:
+            #print(False*2)
+            if value["chosen"] == False and isinstance(value["chosen"], bool): # fixxy
                 continue # not resolved yet
 
             # it is resolved
@@ -1328,6 +1358,21 @@ class EditorBrush(): #for editor
                 case "load":
                     if trueChosen != "cancel":
                         currentGame.blocksInLevel = DataSave.load(trueChosen)
+                case "editgroups":
+                    idToRidOf = int(trueChosen.removesuffix("*")) # remove aterisk
+                    for block in self.selectedBlocks:
+                        if block.ids.__contains__(idToRidOf):
+                            block.ids.remove(idToRidOf)
+                    value["chosen"] = False # reset chosen value
+
+                    # copied and modified
+                    if value["options"].__contains__(str(idToRidOf)):
+                        value["options"].remove(str(idToRidOf))
+                    elif value["options"].__contains__(str(idToRidOf) + "*"):
+                        value["options"].remove(str(idToRidOf) + "*")
+
+                    if currentGame.dialogTextBoxes.get("editgroups",False):
+                        break # escape the todelete virus, but only if our buddy is still alive
             
             # finally, remove it from dialogBoxes
             # currentGame.dialogBoxes[key] = None # idk if this removes it
@@ -1443,8 +1488,60 @@ class EditorBrush(): #for editor
             rectangles[option] = addRect
         return rectangles
     def editGroupsButtonCase(self):
-        if self.selectedBlockIndex == -1:
+        #if self.selectedBlockIndex == -1:
+        #    return
+        if self.selectedBlocks.__len__() == 0:
             return
+        # create two different dialog windows:
+        # one that is a textbox one with the option to add the values
+        # and another that has all the different groups that are there
+        # leftmost: groups view
+        # rightmost: textbox view
+        # every time the 
+
+        buttonWindowRect = pygame.Rect(0,0,400,600)
+        buttonWindowRect.centery = g_height/2
+        buttonWindowRect.left = 40
+
+        # rebuild options
+        optionation = []
+        idCarrier = [block.ids.copy() for block in self.selectedBlocks]
+        multiplicity = {}
+        for setty in idCarrier:
+            for num in setty:
+                if multiplicity.get(str(num),False) == False:
+                    multiplicity[str(num)] = 1
+                else:
+                    multiplicity[str(num)] += 1
+
+        for stringedNumber in multiplicity:
+            mult = multiplicity[stringedNumber]
+            if mult == self.selectedBlocks.__len__():
+                optionation.append(stringedNumber)
+            else:
+                optionation.append(stringedNumber + "*")
+                # get the og number, do .removesuffix("*")
+
+        currentGame.dialogBoxes["editgroups"] = {
+            "rect": buttonWindowRect,
+            "options": optionation.copy(),
+            "chosen": False,
+            "header": "Remove Group IDs",
+            "scroll": 0
+        }
+
+        textWindowRect = pygame.Rect(0,0,400,400)
+        textWindowRect.centery = g_height/2
+        textWindowRect.left = buttonWindowRect.right + 40
+        currentGame.dialogTextBoxes["editgroups"] = {
+            "rect": textWindowRect,
+            "boxes": [""],
+            "labels": ["ID: "],
+            "header": "Add Group ID (Finish = Add)",
+            "currentTypingBox": 0,
+            "finished": False
+        }
+        return
         selectedBlock = currentGame.blocksInLevel[self.selectedBlockIndex]
         idstr = str(selectedBlock.ids).removeprefix("[").removesuffix("]")
         print("Edit Block Group IDS")
@@ -1473,9 +1570,11 @@ class EditorBrush(): #for editor
         
         return
     def editObjectButtonCase(self):
-        if self.selectedBlockIndex == -1:
-            return
-        selectedBlock = currentGame.blocksInLevel[self.selectedBlockIndex]
+        #if self.selectedBlockIndex == -1:
+        #    return
+        if self.selectedBlocks.__len__() != 1:
+            return # not 0 and not bigger than 1
+        selectedBlock = self.selectedBlocks[0]
         if not selectedBlock.blockType.__contains__("trigger"):
             #print("Not a trigger")
             return
@@ -1638,7 +1737,8 @@ class EditorBrush(): #for editor
                     case "editButtonRect":
                         self.mode = "edit"
                     case "deselect":
-                        self.selectedBlockIndex = -1
+                        #self.selectedBlockIndex = -1
+                        self.selectedBlocks = []
                     case "editobject":
                         # editable object criteria
                         self.editObjectButtonCase() # need this in a different function ngl
@@ -1779,7 +1879,12 @@ class EditorBrush(): #for editor
                     if collisionRect.colliderect(buttonbutton):
                         # CULPRIT
                         opcions = dialogBoxGuy["options"]
+                        #print("opcions: ", opcions)
+                        # 0 == FALSE GUYS WHAT THE FUCK
+                        #print("namelebutton: ", namelebutton)
                         dialogBoxGuy["chosen"] = opcions.index(namelebutton)
+                        #print("chosen index: ", dialogBoxGuy["chosen"])
+                        #print("equal to false: ", dialogBoxGuy["chosen"] == False)
                         return
                 return # safe
         for classies in currentGame.dialogTextBoxes:
@@ -1808,61 +1913,74 @@ class EditorBrush(): #for editor
     def selectBlock(self):
         collisionRect = pygame.Rect(self.x-currentGame.cameraX,-self.y+currentGame.cameraY,1,1)
         for block in currentGame.blocksInLevel:
-            if currentGame.blocksInLevel.index(block) == currentGame.blocksInLevel[self.selectedBlockIndex]:
+            #if currentGame.blocksInLevel.index(block) == self.selectedBlockIndex: # broken before, definitely phasing out now
+            #    continue
+            if self.selectedBlocks.__contains__(block): # the new way
                 continue
             newRect = pygame.Rect(0,0,80,80)
-            newRect.center = (block.x-currentGame.cameraX,-block.y+currentGame.cameraY)
+            newRect.center = (block.getNetPosition()[0]-currentGame.cameraX,-block.getNetPosition()[1]+currentGame.cameraY)
             if collisionRect.colliderect(newRect):
-                self.selectedBlockIndex = currentGame.blocksInLevel.index(block)
+                #self.selectedBlockIndex = currentGame.blocksInLevel.index(block)
+                if keys[pygame.K_LSHIFT]:
+                    self.selectedBlocks.append(block)
+                    break
+                self.selectedBlocks = [block] # set it to ONLY le block
                 break
     def blitSelectedBlockSDL(self):
-        if self.selectedBlockIndex == -1:
+        #if self.selectedBlockIndex == -1:
+        #    return
+        #if self.selectedBlockIndex > currentGame.blocksInLevel.__len__()-1:
+        #    self.selectedBlockIndex = -1
+        #    return
+        if self.selectedBlocks.__len__() == 0:
             return
-        if self.selectedBlockIndex > currentGame.blocksInLevel.__len__()-1:
-            self.selectedBlockIndex = -1
-            return
-        selectedBlock = currentGame.blocksInLevel[self.selectedBlockIndex]
-        textureWidth,textureHeight = (selectedBlock.textureImage.get_width()*80/120).__int__(),(selectedBlock.textureImage.get_height()*80/120).__int__()
-        textureWidth,textureHeight = Block.rotateSize(selectedBlock,textureWidth,textureHeight)[0],Block.rotateSize(selectedBlock,textureWidth,textureHeight)[1]
-        
-        textureWidth *= currentGame.cameraZoom
-        textureHeight *= currentGame.cameraZoom
+        for selectedBlock in self.selectedBlocks: # easy peasy
+            textureWidth,textureHeight = (selectedBlock.textureImage.get_width()*80/120).__int__(),(selectedBlock.textureImage.get_height()*80/120).__int__()
+            textureWidth,textureHeight = Block.rotateSize(selectedBlock,textureWidth,textureHeight)[0],Block.rotateSize(selectedBlock,textureWidth,textureHeight)[1]
+            
+            textureWidth *= currentGame.cameraZoom
+            textureHeight *= currentGame.cameraZoom
 
-        offsetsX,offsetsY = selectedBlock.rotateOffsets(selectedBlock.getTextureOffsets())
+            offsetsX,offsetsY = selectedBlock.rotateOffsets(selectedBlock.getTextureOffsets())
 
-        netGuys = selectedBlock.getNetAffectors()
-        
-        screenX = selectedBlock.x+netGuys[0]-currentGame.cameraX+offsetsX
-        screenY = -selectedBlock.y-netGuys[1]+currentGame.cameraY+offsetsY
-        screenX = (screenX-640)*currentGame.cameraZoom+640
-        screenY = (screenY-360)*currentGame.cameraZoom+360
+            #netGuys = selectedBlock.getNetAffectors()
+            
+            screenX = selectedBlock.getNetPosition()[0]-currentGame.cameraX+offsetsX
+            screenY = -selectedBlock.getNetPosition()[1]+currentGame.cameraY+offsetsY
+            screenX = (screenX-640)*currentGame.cameraZoom+640
+            screenY = (screenY-360)*currentGame.cameraZoom+360
 
-        render.draw_color = (255,255,255,128)
-        render.fill_rect((screenX-textureWidth/2,screenY-textureHeight/2,textureWidth,textureHeight))
+            render.draw_color = (255,255,255,128)
+            render.fill_rect((screenX-textureWidth/2,screenY-textureHeight/2,textureWidth,textureHeight))
         return
     def placeBlock(self):
         newBlock = Block(round(self.x/80)*80,round((self.y-40)/80)*80+40,self.blockType,self.texture,self.rotation,self.scale)
         currentGame.blocksInLevel.append(newBlock)
-        self.selectedBlockIndex = currentGame.blocksInLevel.index(newBlock)
+        #self.selectedBlockIndex = currentGame.blocksInLevel.index(newBlock)
+        self.selectedBlocks = [newBlock]
     def editSelectedObject(self,xPos=0,yPos=0,rotation=0,scale=0):
-        if self.selectedBlockIndex == -1:
+        #if self.selectedBlockIndex == -1:
+        #    return
+        if self.selectedBlocks.__len__() == 0:
             return
-        block = currentGame.blocksInLevel[self.selectedBlockIndex]
-        block.x += xPos
-        block.y += yPos
-        block.rotation += rotation
-        block.rotation %= 360
-        block.scale += scale
-        block.resetHitbox()
+        for block in self.selectedBlocks: #TODO: make this rotate by origin of bigassbox
+            block.x += xPos
+            block.y += yPos
+            block.rotation += rotation
+            block.rotation %= 360
+            block.scale += scale
+            block.resetHitbox()
         return
     def cloneSelectedObject(self):
-        if self.selectedBlockIndex == -1:
+        #if self.selectedBlockIndex == -1:
+        #    return
+        if self.selectedBlocks.__len__() == 0:
             return
-        block = currentGame.blocksInLevel[self.selectedBlockIndex]
-        clonedBlock = Block(block.x,block.y,block.blockType,block.textureStr,block.rotation,block.scale)
-        clonedBlock.resetHitbox()
-        currentGame.blocksInLevel.append(clonedBlock)
-        self.selectedBlockIndex = currentGame.blocksInLevel.index(clonedBlock)
+        for block in self.selectedBlocks:
+            clonedBlock = Block(block.x,block.y,block.blockType,block.textureStr,block.rotation,block.scale)
+            clonedBlock.resetHitbox()
+            currentGame.blocksInLevel.append(clonedBlock)
+            self.selectedBlocks.append(clonedBlock)
         return
     def getBlockBoxButtons(self):
         # this is basically to standardize the creating
@@ -1955,16 +2073,19 @@ class EditorBrush(): #for editor
         collisionRect = pygame.Rect(self.x-currentGame.cameraX,-self.y+currentGame.cameraY,1,1)
         for block in currentGame.blocksInLevel:
             newRect = pygame.Rect(0,0,80,80)
-            newRect.center = (block.x-currentGame.cameraX,-block.y+currentGame.cameraY)
+            newRect.center = (block.getNetPosition()[0]-currentGame.cameraX,-block.getNetPosition()[1]+currentGame.cameraY)
             if collisionRect.colliderect(newRect):
-                currentSelectedBlock = "not a block lmao"
-                if self.selectedBlockIndex > -1:
-                    currentSelectedBlock = currentGame.blocksInLevel[self.selectedBlockIndex]
+                if self.selectedBlocks.__contains__(block):
+                    self.selectedBlocks.remove(block)
                 currentGame.blocksInLevel.remove(block)
-                if block != currentSelectedBlock and self.selectedBlockIndex > -1:
-                    self.selectedBlockIndex = currentGame.blocksInLevel.index(currentSelectedBlock)
-                else:
-                    self.selectedBlockIndex = -1
+                #currentSelectedBlock = "not a block lmao"
+                #if self.selectedBlockIndex > -1:
+                #    currentSelectedBlock = currentGame.blocksInLevel[self.selectedBlockIndex]
+                #currentGame.blocksInLevel.remove(block)
+                #if block != currentSelectedBlock and self.selectedBlockIndex > -1:
+                #    self.selectedBlockIndex = currentGame.blocksInLevel.index(currentSelectedBlock)
+                #else:
+                #    self.selectedBlockIndex = -1
                 break
 
 # TODO: Make this support json because .txt files fuck everything up
@@ -2120,7 +2241,7 @@ class Game():
     velocityUpdate = "pre"
 
     # input mode
-    inputMode = "keyboard"
+    inputMode = "mouse"
     def __init__(self): # changable variables
         self.cameraX = 0
         self.cameraY = 0
