@@ -1293,8 +1293,9 @@ class EditorBrush(): #for editor
                         case "move":
                             selectedBlock.data[0] = float(contentsList[0])
                             haha = [int(liar) for liar in contentsList[2].split(",")]
-                            selectedBlock.data[1] = tuple(haha)
-                            selectedBlock.data[9] = [float(contentsList[1])]
+                            selectedBlock.data[2] = tuple(haha)
+                            selectedBlock.data[9] = [int(contentsList[1])]
+                            print(selectedBlock.data)
                     # to be a separate function
                 case "editgroups":
                     print("same story")
@@ -2029,8 +2030,14 @@ class DataSave(): # just to organize things cus they have to be here anyway
         blocksToReturn = []
         for block_ish in blocksToLoad:
             ourBuddy = Block(block_ish["x"],block_ish["y"],block_ish["blockType"],blockTypeTexture[block_ish["blockType"]],block_ish["rotation"],block_ish["scale"])
-            ourBuddy.data = block_ish["data"]
-            ourBuddy.ids = block_ish["ids"]
+            try:
+                ourBuddy.data = block_ish["data"]
+            except:
+                print("no data")
+            try:
+                ourBuddy.ids = block_ish["ids"]
+            except:
+                print("no ids")
             blocksToReturn.append(ourBuddy)
         #print(currentGame.blocksInLevel)
         return blocksToReturn
@@ -2111,6 +2118,9 @@ class Game():
     # static variables
     gridSizeInPixels = 80
     velocityUpdate = "pre"
+
+    # input mode
+    inputMode = "keyboard"
     def __init__(self): # changable variables
         self.cameraX = 0
         self.cameraY = 0
@@ -2486,10 +2496,12 @@ class Game():
                         ), findStartingValue(
                             curY, finY, lastTriggerProgress
                         )
-                        #print("og: ", (ogX,ogY))
-                        #print("gradient: ", gradient)
-                        #print("cur: ", (curX,curY))
-                        #print("fin: ", (finX,finY))
+                        """
+                        print("og: ", (ogX,ogY))
+                        print("gradient: ", gradient)
+                        print("cur: ", (curX,curY))
+                        print("fin: ", (finX,finY))
+                        """
                         ablock.offsetAffectors[infex] = (lerp(ogX,finX,gradient),lerp(ogY,finY,gradient))
                         ablock.updateHitbox()
             # AND REMEMBER TO APPLY THE SMART LOGIC!!!
@@ -3429,15 +3441,25 @@ class Game():
             if keys[pygame.K_h] and not prevKeys[pygame.K_h]:
                 self.showHitboxes = not self.showHitboxes
         # poll input before frame update
-        inputValue = pygame.mouse.get_pressed()[0]
+        if Game.inputMode == "mouse":
+            inputValue = pygame.mouse.get_pressed()[0]
 
-        # GAME INPUT (MOUSECLICK / MOUSEHELD)
-        if self.mouseHeld != inputValue and inputValue == True:
-            self.mouseClick = True
-        elif self.mouseHeld == inputValue and inputValue == True:
-            self.mouseHeld = True
-            self.mouseClick = False
-        self.mouseHeld = inputValue
+            # GAME INPUT (MOUSECLICK / MOUSEHELD)
+            if self.mouseHeld != inputValue and inputValue == True:
+                self.mouseClick = True
+            elif self.mouseHeld == inputValue and inputValue == True:
+                self.mouseHeld = True
+                self.mouseClick = False
+            self.mouseHeld = inputValue
+        elif Game.inputMode == "keyboard":
+            inputValue = keys[pygame.K_SPACE]
+
+            if self.mouseHeld != inputValue and inputValue == True:
+                self.mouseClick = True
+            elif self.mouseHeld == inputValue and inputValue == True:
+                self.mouseHeld = True
+                self.mouseClick = False
+            self.mouseHeld = inputValue
 
         # TODO: Fix update camera
         # the bug is the player jiggles its annoying...
